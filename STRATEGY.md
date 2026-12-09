@@ -36,7 +36,16 @@ Per asset (ETH, SOL, RAY), on each candle line:
 **Entry — all three must hold at once:**
 1. **Breakout:** the close is above the highest close of the previous 48
    candles (12 hours). In chop, new 12-hour highs are small and frequent;
-   the next two filters are what keep the bot out of them.
+   the next two filters are what keep the bot out of them. Entries open
+   once 40 closes have been seen, with the breakout measured over the
+   closes seen so far (up to 48): the bot used to need a full 48 closes
+   before it could enter at all, so a rally starting in the first hours
+   of a window was missed outright. 40 was chosen because shorter
+   warm-ups (12/24/36 closes) let a bounce in a declining market pass
+   all the filters on the time-reversed stress window, while 38-42 all
+   keep that window clean; 40 sits mid-plateau with margin, and still
+   requires a 10-hour lookback plus the same momentum and breadth
+   filters below.
 2. **Fast momentum:** the 4-candle (1 hour) return is over +1%. The
    practice rally opened with a +1.5% candle; a 1% one-hour move is about
    1.7 standard deviations of one-hour noise, so it fires on real moves
@@ -87,8 +96,22 @@ are scores (final BTC x (1 - worst drawdown), in BTC):
 | full practice (288 steps) | 1.0498 | 1.0544 |
 | first half, flat 36h | 1.0000 (0 trades) | 0.9750 |
 | second half, rally 36h | 1.0498 (3 trades) | 1.0534 |
+| third 96 steps, cold start into the rally | 1.0310 (3 trades; 1.0221 before the warm-up fix — the old 48-close gate entered at steps 240/244/247, the warm-up enters RAY at 233) | 1.0737 |
 | sign-inverted returns (bear) | 0.9835 | 0.8231 |
 | time-reversed (rally first) | 0.9945 | 0.8216 |
+
+Variants tried in the revision round and rejected on these numbers: 3- and
+2-candle momentum (the 3-candle filter dodges one false entry on the bear
+window but enters 6 steps late on the cold-started rally third, 1.0120 vs
+1.0221); 6-candle momentum; momentum thresholds 0.8%/1.2%; breakout
+lookbacks of 24; trailing stops of 3.5%/7%; stops of 1.5%/3%; equity
+guards of 2%/3.5%; breadth 3-of-3 (full window 1.0461); a close-above-EMA48
+entry filter (no change anywhere); partial profit-taking of 20% of
+holdings at +5% (full window 1.0429 — the trim gives up more rally than
+the smaller drawdown repays); and breakout margins of 0.5-1% (full window
+1.0449 — SOL's real breakout cleared its 48-candle high by only 0.08%).
+The warm-up above was the one change that improved a walk-forward window
+without hurting any other window or stress test.
 
 The bot gives up about 0.005 of score to buy-and-hold in a rally window
 (entry lag: it buys after the breakout confirms, at the next open) and
