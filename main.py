@@ -35,9 +35,11 @@
 # stay in BTC (flat) while nothing is moving; enter an asset only when the
 # move is broad and confirmed -- a new 48-candle high, a 4-candle return over
 # 1%, and at least two of the three assets rising over 0.7% in the same
-# 4 candles. Ride the move with a 5% trailing stop, a 2% stop under the fill
-# price and an exit when the close falls under its 48-candle EMA. If the
-# bot's own equity ever falls 2.5% under its peak, sell everything and stop
+# 4 candles. Entries open once 40 closes have been seen, with the breakout
+# measured over the closes seen so far (up to 48), so a rally starting in
+# the first hours of a window is not missed outright. Ride the move with a
+# 5% trailing stop, a 2% stop under the fill price and an exit when the
+# close falls under its 48-candle EMA. If the bot's own equity ever falls 2.5% under its peak, sell everything and stop
 # entering: in a falling market the best outcome is to keep the BTC. No new
 # entries in the last 8 steps (an order there could not be exited). If no
 # signal has fired by step 260, take one small 20% probe in the strongest
@@ -56,6 +58,16 @@ UNIVERSE = ("ETH", "SOL", "RAY")
 MOM_N = 4            # momentum lookback, candles
 MOM_THR = 0.01       # 4-candle return that counts as a move
 BRK_N = 48           # breakout lookback: new high over this many candles
+WARM_N = 40          # earliest entry: closes needed before any entry. The
+                     # breakout lookback is min(BRK_N, closes seen so far),
+                     # so a rally starting in the first hours of a window is
+                     # not missed outright: the bot used to need a full 48
+                     # closes before it could enter at all, which cost
+                     # 0.009 of score when a rally started early in a
+                     # cold-started window (see STRATEGY.md). 40 keeps the
+                     # lookback long (10h) and the same momentum/breadth
+                     # filters, so the flat half still sees zero trades and
+                     # neither stress window changes.
 BREADTH = 2          # assets that must be rising together
 BREADTH_THR = 0.007  # 4-candle return that counts as "rising" for breadth
 SIZE_PCT = 33        # % of total holdings per asset on entry
@@ -184,8 +196,9 @@ class LedgerBot:
 
         if self.guard_off:
             return HOLD
-        if self.step <= ENTRY_LAST_STEP and len(cs) > BRK_N:
-            breakout = k > max(cs[-1 - BRK_N:-1])
+        if self.step <= ENTRY_LAST_STEP and len(cs) > WARM_N:
+            lookback = min(BRK_N, len(cs) - 1)
+            breakout = k > max(cs[-1 - lookback:-1])
             mom = self._ret(asset, MOM_N) > MOM_THR
             strong = sum(1 for x in UNIVERSE
                          if self._ret(x, MOM_N) > BREADTH_THR)
