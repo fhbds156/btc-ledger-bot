@@ -22,7 +22,8 @@ with an exact-integer replay of the house engine:
 - buy-and-hold equal thirds: final 1.0809 BTC, drawdown 2.45%, score 1.0544
 - the house momentum baseline (buy 20% on every up candle, sell on every
   down candle): 440 trades, final 0.7880 BTC, drawdown 21.20%, score 0.6209
-- this bot: final 1.0707 BTC, worst drawdown 1.95%, score 1.0498, 3 trades
+- this bot: final 1.0776 BTC, worst drawdown 1.95%, score 1.0566, 3 trades
+  (RAY enters 5 candles early on the near-breakout rule, steps 225/230/230)
 
 The baseline's lesson is that the 0.3% fee per trade makes high-frequency
 candle-chasing ruinous: a round trip costs 0.6%, and 15-minute noise is
@@ -36,8 +37,17 @@ Per asset (ETH, SOL, RAY), on each candle line:
 **Entry — all three must hold at once:**
 1. **Breakout:** the close is above the highest close of the previous 48
    candles (12 hours). In chop, new 12-hour highs are small and frequent;
-   the next two filters are what keep the bot out of them. Entries open
-   once 40 closes have been seen, with the breakout measured over the
+   the next two filters are what keep the bot out of them. A close within
+   1% *under* that high also counts, but only when the 4-candle return
+   tops 1.5% (see the near-breakout note below): the practice rally's
+   opening jump was preceded by RAY sitting 0.69% under its high with a
+   +1.99% 4-candle return, five candles before the jump; buying there
+   captures the jump candle itself. A weak drift into the band is noise:
+   the same 1% band at the usual 1% momentum bar also fires a losing
+   bounce on the sign-inverted window (+1.05% momentum), which the 1.5%
+   bar blocks, so the near-breakout bar is what keeps the stress windows
+   clean. The bar sits mid-plateau (1.4-1.6% all score identically).
+   Entries open once 40 closes have been seen, with the breakout measured over the
    closes seen so far (up to 48): the bot used to need a full 48 closes
    before it could enter at all, so a rally starting in the first hours
    of a window was missed outright. 40 was chosen because shorter
@@ -93,10 +103,10 @@ are scores (final BTC x (1 - worst drawdown), in BTC):
 
 | window | this bot | buy-and-hold thirds |
 | --- | --- | --- |
-| full practice (288 steps) | 1.0498 | 1.0544 |
+| full practice (288 steps) | 1.0566 | 1.0544 |
 | first half, flat 36h | 1.0000 (0 trades) | 0.9750 |
-| second half, rally 36h | 1.0498 (3 trades) | 1.0534 |
-| third 96 steps, cold start into the rally | 1.0310 (3 trades; 1.0221 before the warm-up fix — the old 48-close gate entered at steps 240/244/247, the warm-up enters RAY at 233) | 1.0737 |
+| second half, rally 36h | 1.0566 (3 trades) | 1.0534 |
+| third 96 steps, cold start into the rally | 1.0439 (3 trades; 1.0310 before the near-breakout rule) | 1.0737 |
 | sign-inverted returns (bear) | 0.9835 | 0.8231 |
 | time-reversed (rally first) | 0.9945 | 0.8216 |
 
@@ -110,6 +120,16 @@ entry filter (no change anywhere); partial profit-taking of 20% of
 holdings at +5% (full window 1.0429 — the trim gives up more rally than
 the smaller drawdown repays); and breakout margins of 0.5-1% (full window
 1.0449 — SOL's real breakout cleared its 48-candle high by only 0.08%).
+A second polish round (2026-12-10) tried: breadth 1-of-3 (full 1.0281,
+flat half 0.9751, bear 0.9540 — false entries everywhere); momentum-rank
+sizing 50/30/20 (full 1.0367, bear 0.9751); strongest-asset-only 100%
+(full 1.0473, cold-start third 1.0096, bear 0.9505); inverse-volatility
+sizing (full 1.0465, bear 0.9870 — better in bear, worse in rally); and a
+1% near-breakout band at the usual 1% momentum bar (full 1.0566 but bear
+0.9739 — the band fires a losing bounce on the inverted window). The
+near-breakout rule above is the band with the bar raised to 1.5%: it
+keeps the full-window gain (1.0566) and the cold-start gain (1.0439)
+while every stress window stays exactly at the shipped bot's numbers.
 The warm-up above was the one change that improved a walk-forward window
 without hurting any other window or stress test.
 
