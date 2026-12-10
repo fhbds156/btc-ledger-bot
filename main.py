@@ -33,8 +33,9 @@
 #
 # Strategy (see STRATEGY.md for the full reasoning and the backtest numbers):
 # stay in BTC (flat) while nothing is moving; enter an asset only when the
-# move is broad and confirmed -- a new 48-candle high, a 4-candle return over
-# 1%, and at least two of the three assets rising over 0.7% in the same
+# move is broad and confirmed -- a new 48-candle high, or a close within 1%
+# under that high while the 4-candle return tops 1.5%, plus a 4-candle return
+# over 1% and at least two of the three assets rising over 0.7% in the same
 # 4 candles. Entries open once 40 closes have been seen, with the breakout
 # measured over the closes seen so far (up to 48), so a rally starting in
 # the first hours of a window is not missed outright. Ride the move with a
@@ -57,6 +58,18 @@ UNIVERSE = ("ETH", "SOL", "RAY")
 # The optimum is flat across nearby values, which is what was selected for.
 MOM_N = 4            # momentum lookback, candles
 MOM_THR = 0.01       # 4-candle return that counts as a move
+NEAR_BAND = 0.01     # near-breakout: a close within 1% under the 48-candle
+                     # high counts as a breakout too, but only when the
+                     # 4-candle return tops NEAR_MOM_THR (1.5%): buying just
+                     # under a high is only justified when the move is
+                     # already decisive. A weak drift into the band is
+                     # noise: on the practice window this catches RAY 5
+                     # candles before the rally's jump candle (+1.99%
+                     # 4-candle return) while the same band at 1.0% also
+                     # fires a losing bounce on the sign-inverted window
+                     # (+1.05%), which the 1.5% bar blocks. The bar sits
+                     # mid-plateau: 1.4-1.6% all score identically.
+NEAR_MOM_THR = 0.015
 BRK_N = 48           # breakout lookback: new high over this many candles
 WARM_N = 40          # earliest entry: closes needed before any entry. The
                      # breakout lookback is min(BRK_N, closes seen so far),
@@ -198,8 +211,19 @@ class LedgerBot:
             return HOLD
         if self.step <= ENTRY_LAST_STEP and len(cs) > WARM_N:
             lookback = min(BRK_N, len(cs) - 1)
-            breakout = k > max(cs[-1 - lookback:-1])
-            mom = self._ret(asset, MOM_N) > MOM_THR
+            hi = max(cs[-1 - lookback:-1])
+            # Two-tier breakout: a clean new high needs the usual 1%
+            # momentum; a close just under the high (within NEAR_BAND)
+            # needs the stronger NEAR_MOM_THR, so weak drifts into the
+            # band do not trigger an entry.
+            if k > hi:
+                mom_ok = self._ret(asset, MOM_N) > MOM_THR
+            elif k > hi * (1 - NEAR_BAND):
+                mom_ok = self._ret(asset, MOM_N) > NEAR_MOM_THR
+            else:
+                mom_ok = False
+            breakout = k > hi * (1 - NEAR_BAND)
+            mom = mom_ok
             strong = sum(1 for x in UNIVERSE
                          if self._ret(x, MOM_N) > BREADTH_THR)
             if breakout and mom and strong >= BREADTH:
